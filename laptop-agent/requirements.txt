@@ -1,0 +1,6 @@
+fastapi
+websockets
+pynacl
+qrcode
+colorama
+python-dotenv
