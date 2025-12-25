@@ -1,6 +1,6 @@
 import uuid
 import qrcode
-import io
+import json
 
 class SessionManager:
     @staticmethod
@@ -9,39 +9,39 @@ class SessionManager:
 
     def print_qr_code(self, session_id: str, secret_key: str, relay_url: str):
         """
-        Generates and prints a QR code for the mobile app to scan.
-        The data encoded is a JSON object string.
+        Generates and prints a QR code for the session data.
         """
-        # Data to be scanned
         connection_data = {
             "session_id": session_id,
             "secret_key": secret_key,
             "relay_url": relay_url
         }
-        
-        import json
         data_str = json.dumps(connection_data)
 
-        # Generate QR
+        # Create a compact QR code
         qr = qrcode.QRCode(
             version=1,
             error_correction=qrcode.constants.ERROR_CORRECT_L,
-            box_size=10,
-            border=4,
+            box_size=1,  # Minimal box size
+            border=1,    # Minimal border
         )
         qr.add_data(data_str)
         qr.make(fit=True)
 
-        print("\n" + "="*50)
+        print("\n" + "="*40)
         print("MOBILE AGENT PAIRING CODE")
-        print("="*50)
+        print("="*40)
         
-        # Print TTY compatible QR
-        qr.print_tty()
+        # Use tty=True to attempt better terminal rendering if supported
+        try:
+             qr.print_ascii(tty=True, invert=True)
+        except:
+             qr.print_ascii(invert=True)
 
-        print("\n" + "="*50)
-        print("FALLBACK CONNECTION DATA (If QR fails)")
+        print("\n" + "="*40)
+        print("FALLBACK CONNECTION DATA")
         print(f"Session ID: {session_id}")
         print(f"Secret Key: {secret_key}")
-        print(f"Full JSON: {data_str}")
-        print("="*50 + "\n")
+        print("-" * 20)
+        print(f"JSON: {data_str}")
+        print("="*40 + "\n")
