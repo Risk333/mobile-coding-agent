@@ -41,6 +41,7 @@ async def input_loop(ws, crypto):
     print("  CMD: <instruction>   -> Start a new task")
     print("  LIST <path>          -> List directory contents")
     print("  READ <path>          -> Read file content")
+    print("  GIT                  -> Fetch Git Log (Graph Data)")
     
     loop = asyncio.get_event_loop()
     
@@ -54,22 +55,22 @@ async def input_loop(ws, crypto):
             content = text[4:].strip()
             payload = {"type": "COMMAND", "content": content}
             
-        elif text.startswith("REPLY:"):
-            content = text[6:].strip()
-            payload = {"type": "REPLY", "content": content} # or "payload": {"content": ...} depending on strictness
-            # Our AgentIO accepts top-level content for REPLY in one branch, or payload wrapper.
-            # let's stick to the protocol we implemented in AgentIO: 
-            # "if msg_type == 'REPLY': content = msg.get('content') or msg.get('payload')"
+        # elif text.startswith("REPLY:"):
+        #     content = text[6:].strip()
+        #     payload = {"type": "REPLY", "content": content} # or "payload": {"content": ...} depending on strictness
+        #     # Our AgentIO accepts top-level content for REPLY in one branch, or payload wrapper.
+        #     # let's stick to the protocol we implemented in AgentIO: 
+        #     # "if msg_type == 'REPLY': content = msg.get('content') or msg.get('payload')"
             
-        elif text.startswith("REVIEW:"):
-            try:
-                json_content = text[7:].strip()
-                review_data = json.loads(json_content)
-                payload = {"type": "REPLY", "payload": review_data} 
-                # AgentRunner expects: review_msg.get("payload") -> { rejected_files:..., commit_msg:... }
-            except json.JSONDecodeError:
-                print("[ERROR] Invalid JSON for REVIEW")
-                continue
+        # elif text.startswith("REVIEW:"):
+        #     try:
+        #         json_content = text[7:].strip()
+        #         review_data = json.loads(json_content)
+        #         payload = {"type": "REPLY", "payload": review_data} 
+        #         # AgentRunner expects: review_msg.get("payload") -> { rejected_files:..., commit_msg:... }
+        #     except json.JSONDecodeError:
+        #         print("[ERROR] Invalid JSON for REVIEW")
+        #         continue
 
         elif text.startswith("LIST"):
             path = text[4:].strip() or "."
@@ -90,6 +91,14 @@ async def input_loop(ws, crypto):
                 "type": "FS_REQ", 
                 "req_id": req_id,
                 "payload": {"command": "READ", "path": path}
+            }
+            
+        elif text.startswith("GIT"):
+            req_id = str(uuid.uuid4())[:8]
+            payload = {
+                "type": "GIT_REQ",
+                "req_id": req_id,
+                "payload": {"command": "LOG", "limit": 20}
             }
         
         if payload:

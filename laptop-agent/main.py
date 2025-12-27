@@ -5,6 +5,7 @@ import logging
 import sys
 import os
 import fs_module
+import git_module
 from logging_config import configure_logging
 
 from crypto import EncryptionManager
@@ -134,6 +135,18 @@ class LaptopAgent:
                 
                 # Send immediately (Bypass Agent Thread)
                 self.broadcast_message(response)
+            
+            # Route C: Git Data (Fast Lane)
+            elif msg_type == "GIT_REQ":
+                 git_payload = payload.get("payload", {})
+                 result = git_module.handle_git_command(git_payload, REPO_PATH)
+                 
+                 response = {
+                     "type": "GIT_RES",
+                     "req_id": req_id,
+                     "payload": result
+                 }
+                 self.broadcast_message(response)
 
             # Route B: Aider Agent (Slow Lane)
             elif msg_type in ["COMMAND", "REPLY"]:
