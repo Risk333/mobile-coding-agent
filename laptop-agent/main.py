@@ -3,46 +3,16 @@ import threading
 import queue
 import logging
 import sys
-import time
 import os
+import fs_module
+from logging_config import configure_logging
 
 from crypto import EncryptionManager
 from session import SessionManager
 from connection import ConnectionManager
+from agent_runner import run_agent_loop
 
-# Configure Logging
-def configure_logging():
-    """
-    Configures logging to write to debug.log and keep terminal clean but informative.
-    """
-    # 1. Root logger -> debug.log (Capture EVERYTHING)
-    logging.basicConfig(
-        level=logging.INFO,
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-        filename='debug.log',
-        filemode='w'
-    )
-
-    # 2. Console Handler -> Standard Output
-    # We want "clear terminal" but WITH operational status.
-    console = logging.StreamHandler()
-    console.setLevel(logging.INFO) # Show INFO and up
-    
-    # Custom Filter to only show relevant agent logs in terminal
-    class AgentFilter(logging.Filter):
-        def filter(self, record):
-            # Show logs from our modules, hide external noise (like Aider internals, urllib, etc)
-            allowed_loggers = ['LaptopAgent', 'AgentRunner', 'AgentIO']
-            return record.name in allowed_loggers
-            
-    console.addFilter(AgentFilter())
-    
-    # Simple formatter for terminal
-    formatter = logging.Formatter('%(message)s') # Just the message for cleaner look
-    console.setFormatter(formatter)
-    
-    logging.getLogger('').addHandler(console)
-
+# 1. Setup Logging
 configure_logging()
 logger = logging.getLogger("LaptopAgent")
 
@@ -50,15 +20,19 @@ logger = logging.getLogger("LaptopAgent")
 os.environ["AIDER_ANALYTICS"] = "false"
 os.environ["AIDER_NO_GIT"] = "false" # Ensure git is used
 
-import os
-from agent_runner import run_agent_loop
-
 # Constants
 RELAY_URL = "ws://localhost:8080" # Default
 # Determine Repo Path - Default to parent directory of this agent code
 REPO_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 class LaptopAgent:
+    """
+    Main Application Class.
+    Responsibilities:
+    1. Startup & Session Management.
+    2. Connection Management (WebSocket).
+    3. Message Routing (Fast Lane vs Slow Lane).
+    """
     def __init__(self):
         # 1. Setup Crypto & Session
         self.crypto = EncryptionManager() # Generates new random key
@@ -87,7 +61,7 @@ class LaptopAgent:
         session_mgr.print_qr_code(self.session_id, key_b64, RELAY_URL)
         print(f"Agent managing repo at: {REPO_PATH}")
 
-        # 2. Start Worker Thread (Aider)
+        # 2. Start Worker Thread (Aider - Slow Lane)
         # Pass the bound method for broadcasting so AgentRunner can use it
         self.worker_thread = threading.Thread(
             target=run_agent_loop, 
@@ -96,7 +70,7 @@ class LaptopAgent:
         )
         self.worker_thread.start()
 
-        # 3. Start Main Loop (AsyncIO Network)
+        # 3. Start Main Loop (AsyncIO Network - The Router)
         try:
             asyncio.run(self.main_network_loop())
         except KeyboardInterrupt:
@@ -132,19 +106,38 @@ class LaptopAgent:
 
     def handle_incoming_network_message(self, encrypted_bytes):
         """
+        The Core Router.
         Called by ConnectionManager when a message arrives.
         Executes on the Main/Network thread (inside the receive loop context).
         """
         try:
             payload = self.crypto.decrypt_payload(encrypted_bytes)
-            logger.info(f"Received payload type: {payload.get('type')}")
-            
-            # Dispatch based on type
             msg_type = payload.get("type")
+            req_id = payload.get("req_id") # Correlation ID (Optional)
+
+            logger.info(f"Received payload type: {msg_type}")
             
-            # We treat COMMAND and REPLY effectively the same for the queue:
-            # The Worker Thread loop determines what it's waiting for.
-            if msg_type in ["COMMAND", "REPLY"]:
+            # --- ROUTING LOGIC ---
+
+            # Route A: File System (Fast Lane)
+            if msg_type == "FS_REQ":
+                # Execute Synchronously (Acceptable for V1)
+                fs_payload = payload.get("payload", {})
+                result = fs_module.handle_command(fs_payload, REPO_PATH)
+                
+                # Construct Response
+                response = {
+                    "type": "FS_RES",
+                    "req_id": req_id, # Echo back the correlation ID
+                    "payload": result
+                }
+                
+                # Send immediately (Bypass Agent Thread)
+                self.broadcast_message(response)
+
+            # Route B: Aider Agent (Slow Lane)
+            elif msg_type in ["COMMAND", "REPLY"]:
+                # Push to worker thread for processing
                 self.input_queue.put(payload)
                 
             else:

@@ -3,6 +3,7 @@ import websockets
 import json
 import threading
 import sys
+import uuid
 from crypto import EncryptionManager
 
 # Config
@@ -19,9 +20,10 @@ async def receive_loop(ws, crypto):
                 
                 payload = crypto.decrypt_payload(message)
                 msg_type = payload.get("type")
+                req_id = payload.get("req_id")
                 content = payload.get("payload") or payload.get("content")
 
-                print(f"\n[RECEIVED] Type: {msg_type}")
+                print(f"\n[RECEIVED] Type: {msg_type} (ReqID: {req_id})")
                 if isinstance(content, dict):
                     print(json.dumps(content, indent=2))
                 else:
@@ -37,8 +39,8 @@ async def input_loop(ws, crypto):
     """Read user input from CLI and send to Relay (Agent)."""
     print("Commands:")
     print("  CMD: <instruction>   -> Start a new task")
-    print("  REPLY: <response>    -> Reply to agent question/input req")
-    print("  REVIEW: <json>       -> Send review response (e.g. {\"rejected_files\":[], \"commit_msg\":\"ok\"})")
+    print("  LIST <path>          -> List directory contents")
+    print("  READ <path>          -> Read file content")
     
     loop = asyncio.get_event_loop()
     
@@ -68,6 +70,27 @@ async def input_loop(ws, crypto):
             except json.JSONDecodeError:
                 print("[ERROR] Invalid JSON for REVIEW")
                 continue
+
+        elif text.startswith("LIST"):
+            path = text[4:].strip() or "."
+            req_id = str(uuid.uuid4())[:8]
+            payload = {
+                "type": "FS_REQ", 
+                "req_id": req_id,
+                "payload": {"command": "LIST", "path": path}
+            }
+
+        elif text.startswith("READ"):
+            path = text[4:].strip()
+            if not path:
+                print("[ERROR] Path required for READ")
+                continue
+            req_id = str(uuid.uuid4())[:8]
+            payload = {
+                "type": "FS_REQ", 
+                "req_id": req_id,
+                "payload": {"command": "READ", "path": path}
+            }
         
         if payload:
             encrypted = crypto.encrypt_payload(payload)
