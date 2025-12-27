@@ -4,6 +4,7 @@ import queue
 import logging
 import sys
 import os
+import subprocess
 import fs_module
 import git_module
 from logging_config import configure_logging
@@ -23,8 +24,6 @@ os.environ["AIDER_NO_GIT"] = "false" # Ensure git is used
 
 # Constants
 RELAY_URL = "ws://localhost:8080" # Default
-# Determine Repo Path - Default to parent directory of this agent code
-REPO_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 class LaptopAgent:
     """
@@ -34,7 +33,9 @@ class LaptopAgent:
     2. Connection Management (WebSocket).
     3. Message Routing (Fast Lane vs Slow Lane).
     """
-    def __init__(self):
+    def __init__(self, repo_path):
+        self.repo_path = repo_path
+        
         # 1. Setup Crypto & Session
         self.crypto = EncryptionManager() # Generates new random key
         self.session_data = SessionManager.generate_session_id()
@@ -57,16 +58,17 @@ class LaptopAgent:
 
     def start(self):
         # 1. Print pairing info
+        print(f"Starting Mobile Agent in: {self.repo_path}")
+        
         key_b64 = self.crypto.get_key_b64()
         session_mgr = SessionManager()
         session_mgr.print_qr_code(self.session_id, key_b64, RELAY_URL)
-        print(f"Agent managing repo at: {REPO_PATH}")
-
+        
         # 2. Start Worker Thread (Aider - Slow Lane)
         # Pass the bound method for broadcasting so AgentRunner can use it
         self.worker_thread = threading.Thread(
             target=run_agent_loop, 
-            args=(REPO_PATH, self.input_queue, self.broadcast_message),
+            args=(self.repo_path, self.input_queue, self.broadcast_message),
             daemon=True
         )
         self.worker_thread.start()
@@ -124,7 +126,7 @@ class LaptopAgent:
             if msg_type == "FS_REQ":
                 # Execute Synchronously (Acceptable for V1)
                 fs_payload = payload.get("payload", {})
-                result = fs_module.handle_command(fs_payload, REPO_PATH)
+                result = fs_module.handle_command(fs_payload, self.repo_path)
                 
                 # Construct Response
                 response = {
@@ -139,7 +141,7 @@ class LaptopAgent:
             # Route C: Git Data (Fast Lane)
             elif msg_type == "GIT_REQ":
                  git_payload = payload.get("payload", {})
-                 result = git_module.handle_git_command(git_payload, REPO_PATH)
+                 result = git_module.handle_git_command(git_payload, self.repo_path)
                  
                  response = {
                      "type": "GIT_RES",
@@ -159,6 +161,37 @@ class LaptopAgent:
         except Exception as e:
             logger.error(f"Failed to decrypt/handle message: {e}")
 
-if __name__ == "__main__":
-    agent = LaptopAgent()
+def check_and_init_git(repo_path):
+    """
+    Checks if .git exists. If not, prompts user to init.
+    """
+    git_dir = os.path.join(repo_path, ".git")
+    if not os.path.exists(git_dir):
+        print(f"[Warning] Current directory '{repo_path}' is not a git repository.")
+        choice = input("Initialize git? [y/N]: ").strip().lower()
+        if choice == 'y':
+            try:
+                subprocess.check_call(["git", "init"], cwd=repo_path)
+                print(f"Initialized empty Git repository in {git_dir}/")
+                # Also nice to do a first commit so aider doesn't complain, 
+                # but Aider handles empty repos reasonably well or asks to make one.
+            except subprocess.CalledProcessError as e:
+                print(f"Failed to run git init: {e}")
+                sys.exit(1)
+        else:
+            print("Aider requires a git repo. Exiting.")
+            sys.exit(1)
+
+def main():
+    # 1. Determine Repo Path (CWD)
+    repo_path = os.getcwd()
+    
+    # 2. Check for Git
+    check_and_init_git(repo_path)
+    
+    # 3. Start Agent
+    agent = LaptopAgent(repo_path)
     agent.start()
+
+if __name__ == "__main__":
+    main()
