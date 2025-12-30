@@ -1,7 +1,3 @@
-Here is a comprehensive `README.md` documenting the entire project lifecycle, architecture, and roadmap. You can save this in the root of your project directory.
-
-***
-
 # Mobile-Controlled Local AI Coding Agent
 
 **"The Phone is the UI. The Laptop is the Brain."**
@@ -15,35 +11,51 @@ This project allows you to code on your local machine using a mobile app, withou
 The system uses a **Blind Relay** architecture with **End-to-End Encryption (E2EE)**. Your laptop and phone never connect directly, meaning no port forwarding or static IPs are required.
 
 ```mermaid
-graph TD
-    subgraph "Mobile (Client A)"
-        UI[React Native App]
-        CryptoA[Sodium Encryption]
-    end
-
-    subgraph "Cloud (Untrusted)"
-        Relay[Node.js WebSocket Relay]
-    end
-
-    subgraph "Laptop (Client B)"
-        Router[main.py Router]
-        CryptoB[PyNaCl Encryption]
-        
-        subgraph "Fast Lane (Async)"
-            FS[File System Module]
-            Git[Git Graph Module]
-        end
-        
-        subgraph "Slow Lane (Thread)"
-            Agent[Aider Agent Wrapper]
-        end
-    end
-
-    UI <-->|Encrypted WSS| Relay
-    Relay <-->|Encrypted WSS| Router
-    Router --> FS
-    Router --> Git
-    Router --> Agent
+---
+config:
+  layout: elk
+---
+flowchart TB
+ subgraph MOBILE["Mobile Client
+*Trusted*"]
+    direction TB
+        UI["React Native UI"]
+        MC["Client Crypto (libsodium)"]
+  end
+ subgraph CLOUD["Cloud Relay
+*Untrusted*"]
+    direction TB
+        RELAY["WebSocket Relay
+(Stateless, Blind)"]
+  end
+ subgraph FAST["Fast Lane
+Non-Blocking / Async"]
+    direction TB
+        FS["FS Module
+(Read/List)"]
+        GIT["Git Graph Module"]
+  end
+ subgraph SLOW["Slow Lane
+Blocking / Threaded"]
+    direction TB
+        AGENT["Aider Agent Wrapper
+(Long Tasks)"]
+  end
+ subgraph LAPTOP["Laptop Client
+*Trusted*"]
+    direction TB
+        ROUTER["main.py Router
+**Stateless Dispatcher**"]
+        FAST
+        SLOW
+  end
+    UI --> MC
+    ROUTER -- Immediate --> FS & GIT
+    ROUTER -- Deferred --> AGENT
+    MC -- Encrypted WSS --> RELAY
+    RELAY -- Encrypted WSS --> ROUTER
+    MOBILE -.-> CLOUD
+    CLOUD -.-> LAPTOP
 ```
 
 ### Key Components

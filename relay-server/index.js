@@ -1,7 +1,13 @@
 const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 8080;
-const wss = new WebSocket.Server({ port: PORT });
+
+const wss = new WebSocket.Server({
+  port: PORT,
+  host: '0.0.0.0',
+  perMessageDeflate: false,
+  handleProtocols: () => true,
+});
 
 console.log(`Relay Server started on port ${PORT}`);
 
@@ -10,7 +16,7 @@ const channels = new Map();
 
 wss.on('connection', function connection(ws, req) {
   // Use the URL path as the channel/session ID (e.g., /session-abc-123)
-  const path = req.url;
+  const path = req.url.replace(/^\/+/, '/');
   console.log(`New connection on path: ${path}`);
 
   if (!channels.has(path)) {
