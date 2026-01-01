@@ -1,22 +1,22 @@
-import { CryptoService } from './CryptoService';
-// NOTE: No Store Import - Strict Modularity
+import { CryptoService } from '../security/CryptoService';
 
-export class AgentClient {
-    private static instance: AgentClient;
+export class RelayClient {
+    private static instance: RelayClient;
     private ws: WebSocket | null = null;
     private secretKey: string | null = null;
     private reconnectInterval: NodeJS.Timeout | null = null;
+    private intentionalDisconnect: boolean = false;
 
     // Callback to notify the controller (Store)
     private onMessageCallback: ((msg: any) => void) | null = null;
 
     private constructor() { }
 
-    public static getInstance(): AgentClient {
-        if (!AgentClient.instance) {
-            AgentClient.instance = new AgentClient();
+    public static getInstance(): RelayClient {
+        if (!RelayClient.instance) {
+            RelayClient.instance = new RelayClient();
         }
-        return AgentClient.instance;
+        return RelayClient.instance;
     }
 
     public connect(
@@ -26,10 +26,11 @@ export class AgentClient {
         onMessage: (msg: any) => void
     ): void {
         if (this.ws) {
-            console.log('[AgentClient] Already connected or connecting');
-            return; // Or maybe update callback if it changed?
+            console.log('[RelayClient] Already connected or connecting');
+            return;
         }
 
+        this.intentionalDisconnect = false;
         this.onMessageCallback = onMessage;
         this.secretKey = key;
 
@@ -37,14 +38,14 @@ export class AgentClient {
         const sanitizedRelayUrl = relayUrl.replace(/\/$/, '');
         const fullUrl = `${sanitizedRelayUrl}/${sessionId}`;
 
-        console.log(`[AgentClient] Connecting to ${fullUrl}...`);
+        console.log(`[RelayClient] Connecting to ${fullUrl}...`);
 
         try {
             this.ws = new WebSocket(fullUrl);
             this.ws.binaryType = 'arraybuffer';
 
             this.ws.onopen = () => {
-                console.log('[AgentClient] WS Open');
+                console.log('[RelayClient] WS Open');
                 this.stopReconnect();
                 this.notifyStore({ type: 'STATUS', payload: 'connected' });
             };
@@ -56,27 +57,30 @@ export class AgentClient {
             };
 
             this.ws.onclose = () => {
-                console.log('[AgentClient] WS Close');
+                console.log('[RelayClient] WS Close');
                 this.notifyStore({ type: 'STATUS', payload: 'disconnected' });
                 this.ws = null;
-                this.startReconnect(relayUrl, key, sessionId);
+
+                if (!this.intentionalDisconnect) {
+                    this.startReconnect(relayUrl, key, sessionId);
+                }
             };
 
             this.ws.onerror = (e) => {
-                console.error('[AgentClient] WS Error:', e);
+                console.error('[RelayClient] WS Error:', e);
             };
 
             this.notifyStore({ type: 'STATUS', payload: 'connecting' });
 
         } catch (e) {
-            console.error('[AgentClient] Connection Error:', e);
+            console.error('[RelayClient] Connection Error:', e);
             this.startReconnect(relayUrl, key, sessionId);
         }
     }
 
     public send(type: string, payload: any): void {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.secretKey) {
-            console.warn('[AgentClient] Cannot send: Not connected');
+            console.warn('[RelayClient] Cannot send: Not connected');
             return;
         }
 
@@ -86,6 +90,7 @@ export class AgentClient {
     }
 
     public disconnect(): void {
+        this.intentionalDisconnect = true;
         this.stopReconnect();
         if (this.ws) {
             this.ws.close();
@@ -99,10 +104,10 @@ export class AgentClient {
 
         try {
             const decrypted = CryptoService.decrypt(data, this.secretKey);
-            console.log('[AgentClient] Inbound:', decrypted);
+            console.log('[RelayClient] Inbound:', decrypted);
             this.notifyStore(decrypted);
         } catch (e) {
-            console.error('[AgentClient] Decrypt Failure:', e);
+            console.error('[RelayClient] Decrypt Failure:', e);
         }
     }
 
@@ -114,9 +119,8 @@ export class AgentClient {
 
     private startReconnect(relayUrl: string, key: string, sessionId: string) {
         if (this.reconnectInterval) return;
-        console.log('[AgentClient] Reconnecting in 5s...');
+        console.log('[RelayClient] Reconnecting in 5s...');
         this.reconnectInterval = setInterval(() => {
-            // We reuse the existing callback on reconnect
             if (this.onMessageCallback) {
                 this.connect(relayUrl, key, sessionId, this.onMessageCallback);
             }

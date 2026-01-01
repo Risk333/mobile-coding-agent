@@ -1,7 +1,8 @@
-*.venv*
-*.env*
-*node_modules*
-*__pycache__*
+*.venv
+*.env
+*node_modules
+*__pycache__
 *.aider*
 *debug.log
-*.egg-info
+*.egg-info*
+*package-lock.json

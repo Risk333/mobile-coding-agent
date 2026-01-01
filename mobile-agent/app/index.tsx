@@ -1,38 +1,32 @@
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Plus } from 'lucide-react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Home, Bell, User } from 'lucide-react-native';
+import LeftRail from '../components/Hub/LeftRail';
+import MainSurface from '../components/Hub/MainSurface';
 
-const PROJECTS = [
-    { id: '1', name: 'Backend API', status: 'active' },
-    { id: '2', name: 'Frontend App', status: 'inactive' },
-];
-
-export default function HomeScreen() {
-    const router = useRouter();
+export default function Hub() {
+    const insets = useSafeAreaInsets();
 
     return (
         <View style={styles.container}>
-            <FlatList
-                data={PROJECTS}
-                keyExtractor={item => item.id}
-                renderItem={({ item }) => (
-                    <TouchableOpacity
-                        style={styles.item}
-                        onPress={() => router.push(`/workspace/${item.id}`)}
-                    >
-                        <View style={[styles.dot, item.status === 'active' ? styles.active : styles.inactive]} />
-                        <Text style={styles.itemName}>{item.name}</Text>
-                    </TouchableOpacity>
-                )}
-                contentContainerStyle={styles.list}
-            />
+            {/* Split View */}
+            <View style={styles.splitView}>
+                <LeftRail />
+                <MainSurface />
+            </View>
 
-            <TouchableOpacity
-                style={styles.fab}
-                onPress={() => router.push('/add-connection')}
-            >
-                <Plus color="#fff" size={24} />
-            </TouchableOpacity>
+            {/* Bottom Nav Overlay (Full Width) */}
+            <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+                <TouchableOpacity style={styles.navItem}>
+                    <Home size={24} color="#fff" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.navItem}>
+                    <Bell size={24} color="#b5bac1" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.navItem}>
+                    <User size={24} color="#b5bac1" />
+                </TouchableOpacity>
+            </View>
         </View>
     );
 }
@@ -42,40 +36,23 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#1e1e1e',
     },
-    list: {
-        padding: 16,
-    },
-    item: {
+    splitView: {
+        flex: 1,
         flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#2b2d31',
-        padding: 16,
-        borderRadius: 8,
-        marginBottom: 12,
     },
-    dot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        marginRight: 12,
+    bottomNav: {
+        flexDirection: 'row',
+        backgroundColor: '#1e1e1e', // Match theme
+        borderTopWidth: 1,
+        borderTopColor: '#000',
+        justifyContent: 'space-around',
+        paddingTop: 16,
+        // Optional: Make it absolute overlay if desired, but flex column is safer for layout
+        // position: 'absolute', bottom: 0, width: '100%' 
+        // Using flex column logic (container is flex column by default) lets SplitView take remaining space.
     },
-    active: { backgroundColor: '#2ecc71' },
-    inactive: { backgroundColor: '#e74c3c' },
-    itemName: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: '600',
-    },
-    fab: {
-        position: 'absolute',
-        bottom: 24,
-        right: 24,
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: '#5865f2',
+    navItem: {
         alignItems: 'center',
         justifyContent: 'center',
-        elevation: 5,
-    },
+    }
 });
