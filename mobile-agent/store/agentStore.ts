@@ -21,7 +21,18 @@ interface AgentState {
 }
 
 export const useAgentStore = create<AgentState>((set, get) => ({
-    messages: [],
+    messages: [
+        { id: '1', text: 'Welcome to Mobile Agent! 🚀', sender: 'agent', timestamp: new Date(Date.now() - 3600000).toISOString(), channelId: 'general' },
+        { id: '2', text: 'I am ready to help you code.', sender: 'agent', timestamp: new Date(Date.now() - 3500000).toISOString(), channelId: 'general' },
+
+        // Mock #dev-updates
+        { id: '3', text: 'Deployment pipeline failed at stage: Build Docker Image 🔴', sender: 'agent', timestamp: new Date(Date.now() - 100000).toISOString(), channelId: 'dev-updates' },
+        { id: '4', text: 'Log: Error: Cannot find module "express" in /app/backend', sender: 'agent', timestamp: new Date(Date.now() - 95000).toISOString(), channelId: 'dev-updates' },
+        { id: '5', text: 'I noticed the package.json is missing the dependency. Should I install it?', sender: 'agent', timestamp: new Date(Date.now() - 90000).toISOString(), channelId: 'dev-updates' },
+        { id: '6', text: 'Yes, please fix it.', sender: 'user', timestamp: new Date(Date.now() - 60000).toISOString(), channelId: 'dev-updates' },
+        { id: '7', text: 'Installing express...', sender: 'agent', timestamp: new Date(Date.now() - 55000).toISOString(), channelId: 'dev-updates' },
+        { id: '8', text: 'Build Succeeded! ✅\nDeployed to staging-v2.api.dev', sender: 'agent', timestamp: new Date(Date.now() - 20000).toISOString(), channelId: 'dev-updates' },
+    ],
     projects: [
         {
             id: 'dummy-1',

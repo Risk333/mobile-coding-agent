@@ -1,6 +1,7 @@
 import { FileNode } from '../types/ui';
 
-export type Commit = { msg: string, hash: string };
+export type FileChange = { path: string, status: 'M' | 'A' | 'D' };
+export type Commit = { msg: string, hash: string, author: string, files: FileChange[] };
 
 export interface ProjectData {
     FILES: FileNode[];
@@ -28,9 +29,32 @@ export const DATA_MO: ProjectData = {
     ],
     CHANNELS: ['general', 'dev-updates', 'random', 'mobile-dev'],
     COMMITS: [
-        { msg: 'feat: add reanimated rail', hash: 'a1b2c3' },
-        { msg: 'fix: navigation bugs', hash: 'd4e5f6' },
-        { msg: 'chore: init project', hash: '7g8h9i' },
+        {
+            msg: 'feat: add reanimated rail',
+            hash: 'a1b2c3',
+            author: 'Ravi',
+            files: [
+                { path: 'components/LeftRail.tsx', status: 'A' },
+                { path: 'app/index.tsx', status: 'M' }
+            ]
+        },
+        {
+            msg: 'fix: navigation bugs',
+            hash: 'd4e5f6',
+            author: 'Ravi',
+            files: [
+                { path: 'app/_layout.tsx', status: 'M' }
+            ]
+        },
+        {
+            msg: 'chore: init project',
+            hash: '7g8h9i',
+            author: 'System',
+            files: [
+                { path: 'package.json', status: 'A' },
+                { path: 'README.md', status: 'A' }
+            ]
+        },
     ]
 };
 
@@ -49,9 +73,30 @@ export const DATA_BA: ProjectData = {
     ],
     CHANNELS: ['backend-ops', 'api-design', 'alerts'],
     COMMITS: [
-        { msg: 'fix: optimize db query', hash: '9k8j7h' },
-        { msg: 'feat: add swagger docs', hash: '5f4e3d' },
-        { msg: 'chore: bump python version', hash: '1a2b3c' },
+        {
+            msg: 'fix: optimize db query',
+            hash: '9k8j7h',
+            author: 'Alice',
+            files: [
+                { path: 'api/routes.py', status: 'M' }
+            ]
+        },
+        {
+            msg: 'feat: add swagger docs',
+            hash: '5f4e3d',
+            author: 'Bob',
+            files: [
+                { path: 'swagger.yaml', status: 'A' }
+            ]
+        },
+        {
+            msg: 'chore: bump python version',
+            hash: '1a2b3c',
+            author: 'Alice',
+            files: [
+                { path: 'Dockerfile', status: 'M' }
+            ]
+        },
     ]
 };
 

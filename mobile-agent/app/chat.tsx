@@ -1,36 +1,42 @@
 import { View, Text, TouchableOpacity, StyleSheet, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Info, Send } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FlatList } from 'react-native';
+import { useState, useRef, useEffect } from 'react';
 
 import { useAgentStore } from '../store/agentStore';
 import { useUIStore } from '../store/uiStore';
-import { useEffect, useState, useRef } from 'react';
-import { FlatList } from 'react-native';
+import MessageBubble from '../components/DeepScreens/MessageBubble';
 
 export default function ChatScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const params = useLocalSearchParams<{ channelId?: string, projectName?: string }>();
     const [text, setText] = useState('');
+    const listRef = useRef<FlatList>(null);
 
     // Store Hooks
     const activeProjectId = useUIStore(s => s.expandedProjectId);
-    const activeChannel = useUIStore(s => s.getChannel(activeProjectId || ''));
+    const storeChannel = useUIStore(s => s.getChannel(activeProjectId || ''));
 
-    const { messages, sendMessage, connectToProject, status } = useAgentStore();
+    // Priority: Route Param -> Store State -> Default
+    const activeChannel = params.channelId || storeChannel || 'general';
 
-    // Filter messages for current channel (defaulting 'general' if undefined in msg)
+    const { messages, sendMessage, status } = useAgentStore();
+
+    // Filter messages for current channel
     const channelMessages = messages.filter(m => {
         const msgChannel = m.channelId || 'general';
         return msgChannel === activeChannel;
     });
 
-    // NOTE: Auto-connection logic moved to Add Project or user Manual Connect
-    // useEffect(() => {
-    //     if (activeProjectId) {
-    //         connectToProject(activeProjectId);
-    //     }
-    // }, [activeProjectId]);
+    // Auto-scroll on new message
+    useEffect(() => {
+        if (channelMessages.length > 0) {
+            setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+        }
+    }, [channelMessages.length]);
 
     const handleSend = () => {
         if (!text.trim()) return;
@@ -38,18 +44,13 @@ export default function ChatScreen() {
         setText('');
     };
 
-    const renderItem = ({ item }: { item: any }) => {
-        const isUser = item.sender === 'user';
-        return (
-            <View style={[
-                styles.bubble,
-                isUser ? styles.bubbleUser : styles.bubbleAgent
-            ]}>
-                <Text style={styles.bubbleText}>{item.text}</Text>
-                <Text style={styles.timestamp}>{new Date(item.timestamp).toLocaleTimeString()}</Text>
-            </View>
-        );
-    };
+    const renderItem = ({ item }: { item: any }) => (
+        <MessageBubble
+            text={item.text}
+            sender={item.sender}
+            timestamp={item.timestamp}
+        />
+    );
 
     return (
         <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -58,8 +59,9 @@ export default function ChatScreen() {
                     <ArrowLeft color="#fff" size={24} />
                 </TouchableOpacity>
                 <Text style={styles.title}>
-                    {status === 'connected' ? `# ${activeChannel} (Connected)` : `# ${activeChannel} (Connecting...)`}
+                    {params.projectName ? `${params.projectName} # ${activeChannel}` : `# ${activeChannel}`}
                 </Text>
+                <View style={[styles.statusIndicator, { backgroundColor: status === 'connected' ? '#2ecc71' : '#e6a23c' }]} />
                 <TouchableOpacity>
                     <Info color="#fff" size={24} />
                 </TouchableOpacity>
@@ -67,6 +69,7 @@ export default function ChatScreen() {
 
             <View style={styles.content}>
                 <FlatList
+                    ref={listRef}
                     data={channelMessages}
                     renderItem={renderItem}
                     keyExtractor={item => item.id}
@@ -117,10 +120,15 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: 'bold',
     },
+    statusIndicator: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        marginRight: 12,
+    },
     content: {
         flex: 1,
-        padding: 16,
-        justifyContent: 'flex-end',
+        paddingHorizontal: 16,
     },
     footer: {
         padding: 16,
@@ -145,28 +153,4 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    bubble: {
-        maxWidth: '80%',
-        padding: 12,
-        borderRadius: 16,
-        marginBottom: 8,
-    },
-    bubbleUser: {
-        alignSelf: 'flex-end',
-        backgroundColor: '#5865f2',
-    },
-    bubbleAgent: {
-        alignSelf: 'flex-start',
-        backgroundColor: '#404249',
-    },
-    bubbleText: {
-        color: '#fff',
-        fontSize: 16,
-    },
-    timestamp: {
-        color: 'rgba(255,255,255,0.5)',
-        fontSize: 10,
-        marginTop: 4,
-        alignSelf: 'flex-end'
-    }
 });
