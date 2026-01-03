@@ -104,10 +104,38 @@ export class RelayClient {
 
         try {
             const decrypted = CryptoService.decrypt(data, this.secretKey);
-            console.log('[RelayClient] Inbound:', decrypted);
-            this.notifyStore(decrypted);
+
+            // Smart Logging to avoid polluting terminal with file content
+            if (decrypted.type === 'FS_READ_RES') {
+                const len = decrypted.payload?.content?.length || 0;
+                console.log('[RelayClient] Inbound: FS_READ_RES', { path: decrypted.payload?.path, size: `${len} chars` });
+            }
+            else if (decrypted.type === 'FS_RES') {
+                const count = decrypted.payload?.items?.length || 0;
+                console.log('[RelayClient] Inbound: FS_RES', { path: decrypted.payload?.path, items: count });
+            }
+            else if (decrypted.type === 'GIT_RES') {
+                const count = decrypted.payload?.commits?.length || 0;
+                console.log('[RelayClient] Inbound: GIT_RES', { commits: count });
+            }
+            else if (decrypted.type === 'GIT_DIFF_RES') {
+                console.log('[RelayClient] Inbound: GIT_DIFF_RES', {
+                    path: decrypted.payload?.path,
+                    commit: decrypted.payload?.commit,
+                    hasOld: !!decrypted.payload?.oldCode,
+                    hasNew: !!decrypted.payload?.newCode
+                });
+            }
+            else {
+                console.log('[RelayClient] Inbound:', decrypted);
+            }
+
+            if (this.onMessageCallback) {
+                this.onMessageCallback(decrypted);
+            }
+
         } catch (e) {
-            console.error('[RelayClient] Decrypt Failure:', e);
+            console.error('[RelayClient] Message handling error:', e);
         }
     }
 

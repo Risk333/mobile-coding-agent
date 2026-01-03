@@ -21,86 +21,118 @@ def handle_git_command(payload, repo_path):
 
 def get_git_log(repo_path, limit):
     """
-    Runs git log and converts to JSON structure.
-    format: %H|%P|%an|%at|%d|%s
-    H=Hash, P=Parents, an=AuthName, at=Timestamp, d=Refs, s=Subject
+    Runs git log and converts to JSON structure for Mobile Agent.
+    Schema: { "commits": [ { hash, msg, author, date, files: [] } ] }
     """
     try:
-        # Construct command
-        # --all ensures all branches are shown
-        # --date-order keeps parents close to children topographically
+        # Command: git log --all --date-order --name-status --pretty=format:"COMMIT|%H|%an|%at|%s"
+        # We add "COMMIT" prefix to easily identify start of new commit record
         cmd = [
-            "git", "log", "--all", "--date-order",
-            f"--pretty=format:%H|%P|%an|%at|%d|%s",
+            "git", "log", "--all", "--date-order", "--name-status",
+            f"--pretty=format:COMMIT|%H|%an|%at|%s",
             f"-n{limit}"
         ]
         
-        # Run command in repo_path
-        # Use utf-8 with replacement for safety
         result = subprocess.check_output(cmd, cwd=repo_path, encoding="utf-8", errors="replace")
         
         commits = []
+        current_commit = None
+        
         for line in result.splitlines():
             line = line.strip()
             if not line: continue
             
-            parts = line.split("|")
-            if len(parts) < 6:
-                # Handle cases where msg might contain pipes or weird formatting
-                # But git log format is usually robust if we stick to these fields.
-                # If subject has pipes, we might just join the rest.
-                # For now, strict check, but robust join for message
-                 if len(parts) < 5: continue 
+            if line.startswith("COMMIT|"):
+                # Save previous
+                if current_commit:
+                    commits.append(current_commit)
+                
+                parts = line.split("|")
+                # parts[0] is "COMMIT"
+                # parts[1] is Hash
+                # parts[2] is Author
+                # parts[3] is Timestamp
+                # parts[4+] is Message
+                
+                if len(parts) >= 4:
+                    hex_hash = parts[1]
+                    author = parts[2]
+                    try:
+                        ts = int(parts[3])
+                        date_str = datetime.fromtimestamp(ts).isoformat()
+                    except:
+                        date_str = ""
+                    
+                    msg = "|".join(parts[4:])
+                    
+                    current_commit = {
+                        "hash": hex_hash,
+                        "msg": msg,
+                        "author": author,
+                        "date": date_str,
+                        "files": []
+                    }
+                else:
+                    current_commit = None # Skip malformed
             
-            # Unpack
-            oid = parts[0]
-            parents_str = parts[1]
-            author = parts[2]
-            try:
-                timestamp = int(parts[3])
-            except ValueError:
-                timestamp = 0
-            
-            refs_str = parts[4]
-            # Message is everything else (in case message contains pipes)
-            message = "|".join(parts[5:]) 
-            
-            # Process Parents
-            parents = parents_str.split() if parents_str else []
-            
-            # Process Refs: "(HEAD -> main, origin/main)" -> ["main", "HEAD"]
-            refs = []
-            if refs_str:
-                # Remove parens
-                cleaned = refs_str.strip("()")
-                # Split by comma
-                raw_refs = [r.strip() for r in cleaned.split(",")]
-                for r in raw_refs:
-                     # "HEAD -> main" logic: we want both "HEAD" and "main"? 
-                     # Or just the label? Usually we want the labels.
-                     # gitk shows labels.
-                     # "HEAD -> main" means HEAD points to main.
-                     if "->" in r:
-                         pointer, target = r.split("->")
-                         refs.append(pointer.strip())
-                         refs.append(target.strip())
-                     else:
-                         refs.append(r)
-
-            commits.append({
-                "oid": oid,
-                "parents": parents,
-                "author": author,
-                "timestamp": timestamp,
-                "refs": refs,
-                "message": message
-            })
+            else:
+                # File Line: "M    src/main.py" or "A    README.md"
+                # Tab or space separated
+                if current_commit is not None:
+                    # Split by whitespace, maxsplit 1 to keep filename distinct
+                    # Actually standard git output is "STATUS\tFILENAME"
+                    # But Python .split() handles mixed tabs/spaces well.
+                    file_parts = line.split(maxsplit=1)
+                    if len(file_parts) == 2:
+                        status = file_parts[0]  # M, A, D, etc.
+                        path = file_parts[1]
+                        
+                        # Mobile expects status code "A" | "M" | "D"
+                        # Git can return R100 (Renamed), etc. Simplify for now.
+                        status_code = status[0].upper()
+                        
+                        current_commit["files"].append({
+                            "name": path,
+                            "status": status_code
+                        })
+        
+        # Append last one
+        if current_commit:
+            commits.append(current_commit)
             
         return {"commits": commits}
 
     except subprocess.CalledProcessError as e:
         logger.error(f"Git log failed: {e}")
         return {"error": f"Git log failed: {str(e)}"}
+        
+def get_file_diff_content(repo_path, file_path, commit_hash):
+    """
+    Fetches the content of a file at a specific commit and its parent.
+    Returns: { "oldCode": string, "newCode": string }
+    """
+    def git_show(revision):
+        try:
+            # git show revision:path
+            # Note: path relative to repo root
+            cmd = ["git", "show", f"{revision}:{file_path}"]
+            return subprocess.check_output(cmd, cwd=repo_path, encoding="utf-8", errors="replace")
+        except subprocess.CalledProcessError:
+            return "" # File might not exist in that revision (Added/Deleted)
+
+    try:
+        # New Content (At commit_hash)
+        new_code = git_show(commit_hash)
+        
+        # Old Content (At commit_hash~1)
+        # Attempt to fetch parent commit content. 
+        # If it's the initial commit or the file didn't exist, this may fail or return empty.
+        old_code = git_show(f"{commit_hash}~1")
+        
+        return {
+            "oldCode": old_code,
+            "newCode": new_code
+        }
     except Exception as e:
-        logger.error(f"Error parsing git log: {e}")
-        return {"error": f"Internal error: {str(e)}"}
+        logger.error(f"Error fetching diff content: {e}")
+        return {"error": str(e)}

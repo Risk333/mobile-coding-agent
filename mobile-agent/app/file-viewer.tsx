@@ -1,8 +1,10 @@
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, MoreVertical } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect } from 'react';
 import CodeBlock from '../components/DeepScreens/CodeBlock';
+import { useDataStore } from '../store/dataStore';
 
 const getLanguageFromExt = (filename: string): string => {
     if (!filename) return 'javascript';
@@ -20,12 +22,22 @@ const getLanguageFromExt = (filename: string): string => {
 
 export default function FileViewerScreen() {
     const router = useRouter();
-    const { name, content } = useLocalSearchParams<{ name: string, content: string }>();
+    // Use 'path' as the primary key. 'name' is for display.
+    const { name, path } = useLocalSearchParams<{ name: string, path: string }>();
     const insets = useSafeAreaInsets();
 
+    // Store Integration
+    const readFile = useDataStore((state) => state.readFile);
+    const fileContent = useDataStore((state) => state.openFiles[path]);
+    const isLoading = useDataStore((state) => state.loadingPaths[path]);
+
+    useEffect(() => {
+        if (path && !fileContent) {
+            readFile(path);
+        }
+    }, [path, fileContent, readFile]);
+
     const language = getLanguageFromExt(name || '');
-    // Fallback content if none provided (for testing from Hub)
-    const displayContent = content || `// No content loaded for ${name}\n// Use Agent to fetch real content.`;
 
     return (
         <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -34,7 +46,7 @@ export default function FileViewerScreen() {
                 <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
                     <ArrowLeft color="#fff" size={24} />
                 </TouchableOpacity>
-                <Text style={styles.title}>{name}</Text>
+                <Text style={styles.title} numberOfLines={1}>{name || path}</Text>
                 <TouchableOpacity>
                     <MoreVertical color="#fff" size={24} />
                 </TouchableOpacity>
@@ -42,11 +54,18 @@ export default function FileViewerScreen() {
 
             {/* Code Viewer */}
             <View style={styles.content}>
-                <CodeBlock
-                    code={displayContent}
-                    language={language}
-                    showLineNumbers={true}
-                />
+                {isLoading && !fileContent ? (
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator size="large" color="#5865f2" />
+                        <Text style={styles.loadingText}>Fetching Content...</Text>
+                    </View>
+                ) : (
+                    <CodeBlock
+                        code={fileContent || '// Empty file or failed to load.'}
+                        language={language}
+                        showLineNumbers={true}
+                    />
+                )}
             </View>
         </View>
     );
@@ -78,5 +97,15 @@ const styles = StyleSheet.create({
     },
     content: {
         flex: 1,
+    },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    loadingText: {
+        color: '#8b949e',
+        marginTop: 12,
+        fontFamily: 'monospace',
     }
 });

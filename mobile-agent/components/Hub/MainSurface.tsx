@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUIStore } from '../../store/uiStore';
 import { useAgentStore } from '../../store/agentStore';
@@ -29,9 +29,9 @@ export default function MainSurface() {
             case 'APP_DETAILS': return <AppDetailsView />;
             case 'PROJECT_DETAILS': return <ProjectDetailsView project={activeProject} />;
             // Pass Data to Views
-            case 'FILES': return <FileList data={ACTIVE_DATA.FILES} />;
+            case 'FILES': return <FileList />;
             case 'CHAT': return <ChannelList data={ACTIVE_DATA.CHANNELS} />;
-            case 'GIT': return <CommitList data={ACTIVE_DATA.COMMITS} />;
+            case 'GIT': return <CommitList />;
 
             default: return <AppDetailsView />;
         }
@@ -39,9 +39,9 @@ export default function MainSurface() {
 
     return (
         <View style={[styles.container, { paddingTop: insets.top }]}>
-            <View style={styles.content}>
+            <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 20 }}>
                 {renderContent()}
-            </View>
+            </ScrollView>
         </View>
     );
 }

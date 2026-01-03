@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { GitCommit, User } from 'lucide-react-native';
-import { Commit } from '../../../services/MockDataService';
+import { useDataStore } from '../../../store/dataStore';
+import { Commit, FileChange } from '../../../types';
 
 const getAvatarColor = (name: string) => {
     const colors = ['#5865f2', '#eb459e', '#fsa553', '#3ba55c', '#ed4245'];
@@ -11,8 +12,9 @@ const getAvatarColor = (name: string) => {
 };
 
 const UserAvatar = ({ name }: { name: string }) => {
-    const initial = name[0].toUpperCase();
-    const bg = getAvatarColor(name);
+    // Handling unknown or empty names
+    const initial = (name && name[0]) ? name[0].toUpperCase() : '?';
+    const bg = name ? getAvatarColor(name) : '#b5bac1';
     return (
         <View style={[styles.avatar, { backgroundColor: bg }]}>
             <Text style={styles.avatarText}>{initial}</Text>
@@ -56,24 +58,33 @@ const CommitItem = ({ msg, hash, author, files }: Commit) => {
 
                 {expanded && (
                     <View style={styles.filesList}>
-                        {files.map((file, idx) => (
-                            <TouchableOpacity
-                                key={idx}
-                                style={styles.fileRow}
-                                activeOpacity={0.7}
-                                onPress={() => router.push({ pathname: '/diff-viewer', params: { filename: file.path, status: file.status } })}
-                            >
-                                <View style={[styles.statusBadge, { borderColor: getStatusColor(file.status) }]}>
-                                    <Text style={[styles.statusText, { color: getStatusColor(file.status) }]}>
-                                        {file.status}
+                        {files && files.map((file: any, idx: number) => {
+                            // Debug log to see legitimate structure from Backend
+                            if (idx === 0) console.log('[CommitList] File object:', JSON.stringify(file));
+
+                            const rawPath = file.path || file.name || file.filename || file.file || 'unknown';
+                            const displayPath = rawPath.split ? rawPath.split('/').pop() : rawPath;
+                            const dirPath = (rawPath.includes && rawPath.includes('/')) ? rawPath.substring(0, rawPath.lastIndexOf('/')) : '';
+
+                            return (
+                                <TouchableOpacity
+                                    key={idx}
+                                    style={styles.fileRow}
+                                    activeOpacity={0.7}
+                                    onPress={() => router.push({ pathname: '/diff-viewer', params: { filename: rawPath, status: file.status, commit: hash } })}
+                                >
+                                    <View style={[styles.statusBadge, { borderColor: getStatusColor(file.status) }]}>
+                                        <Text style={[styles.statusText, { color: getStatusColor(file.status) }]}>
+                                            {file.status}
+                                        </Text>
+                                    </View>
+                                    <Text style={styles.filePath} numberOfLines={1}>
+                                        {displayPath}
+                                        <Text style={styles.fileDir}> {dirPath}</Text>
                                     </Text>
-                                </View>
-                                <Text style={styles.filePath} numberOfLines={1}>
-                                    {file.path.split('/').pop()}
-                                    <Text style={styles.fileDir}> {file.path.includes('/') ? file.path.substring(0, file.path.lastIndexOf('/')) : ''}</Text>
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
                 )}
             </View>
@@ -81,14 +92,30 @@ const CommitItem = ({ msg, hash, author, files }: Commit) => {
     );
 };
 
-const CommitList = ({ data }: { data: Commit[] }) => (
-    <View style={styles.listView}>
-        <Text style={styles.header}>COMMITS</Text>
-        {data.map((commit, idx) => (
-            <CommitItem key={idx} {...commit} />
-        ))}
-    </View>
-);
+const CommitList = () => {
+    const { commits, fetchGitHistory } = useDataStore();
+
+    useEffect(() => {
+        fetchGitHistory();
+    }, []);
+
+    return (
+        <View style={styles.listView}>
+            <Text style={styles.header}>COMMITS</Text>
+
+            {!commits || commits.length === 0 ? (
+                <View style={{ padding: 16 }}>
+                    <ActivityIndicator size="small" color="#5865f2" />
+                    <Text style={{ color: '#484f58', marginTop: 8, textAlign: 'center' }}>Wait for Git Log...</Text>
+                </View>
+            ) : (
+                commits.map((commit: Commit, idx: number) => (
+                    <CommitItem key={idx} {...commit} />
+                ))
+            )}
+        </View>
+    );
+};
 
 const styles = StyleSheet.create({
     listView: {

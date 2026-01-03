@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { Message, Project } from '../types';
-import { RelayClient } from '../services/network/RelayClient';
+// import { RelayClient } from '../services/network/RelayClient';
+import AgentClient from '../services/AgentClient';
+import { useDataStore } from './dataStore';
 
 interface AgentState {
     messages: Message[];
@@ -35,12 +37,12 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     ],
     projects: [
         {
-            id: 'dummy-1',
-            name: 'Local Dev Project',
+            id: 'LO',
+            name: 'Offline Mock Project',
             status: 'inactive',
-            lastActive: '2m ago',
-            relayUrl: 'ws://localhost:8080',
-            secretKey: 'dummy-key'
+            lastActive: 'Now',
+            relayUrl: 'mock://local',
+            secretKey: 'mock-key'
         },
     ],
     activeProjectId: null,
@@ -64,17 +66,59 @@ export const useAgentStore = create<AgentState>((set, get) => ({
 
         set({ activeProjectId: projectId });
 
-        // Pass callback to decouple Client from Store
-        RelayClient.getInstance().connect(
-            project.relayUrl,
-            project.secretKey,
-            project.id,
-            (msg) => get().handleIncomingMessage(msg)
-        );
+        // Connect via AgentClient (Handles Mock/Real internally)
+        AgentClient.getInstance().connect(project, (msg) => {
+            const dataStore = useDataStore.getState();
+
+            // --- Message Dispatcher ---
+            switch (msg.type) {
+                // Agent/Chat Messages
+                case 'STATUS':
+                case 'LOG':
+                case 'chat':
+                case 'SUCCESS':
+                    get().handleIncomingMessage(msg);
+                    break;
+
+                // Data/File Messages
+                case 'FS_RES':
+                    if (msg.payload && msg.payload.path && msg.payload.items) {
+                        dataStore.receiveDirectory(msg.payload.path, msg.payload.items);
+                    } else if (msg.payload && msg.payload.path && msg.payload.error) {
+                        dataStore.receiveDirectory(msg.payload.path, []);
+                    }
+                    break;
+
+                case 'FS_READ_RES':
+                    if (msg.payload && msg.payload.path) {
+                        dataStore.receiveFileContent(msg.payload.path, msg.payload.content || '');
+                    }
+                    break;
+
+                case 'GIT_RES':
+                    const commits = Array.isArray(msg.payload) ? msg.payload : msg.payload.commits;
+                    if (Array.isArray(commits)) {
+                        dataStore.receiveGitHistory(commits);
+                    }
+                    break;
+
+                case 'GIT_DIFF_RES':
+                    if (msg.payload && msg.payload.path && msg.payload.commit) {
+                        dataStore.receiveDiff(msg.payload.path, msg.payload.commit, {
+                            oldCode: msg.payload.oldCode,
+                            newCode: msg.payload.newCode
+                        });
+                    }
+                    break;
+
+                default:
+                    console.log('[Dispatcher] Unhandled message:', msg.type);
+            }
+        });
     },
 
     disconnect: () => {
-        RelayClient.getInstance().disconnect();
+        AgentClient.getInstance().disconnect();
         set({ activeProjectId: null });
     },
 
@@ -92,7 +136,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
         // Only send network command if it's the general channel (Aider stream)
         // For other channels, it might just be local chat or different protocol (future)
         if (channelId === 'general') {
-            RelayClient.getInstance().send('COMMAND', text);
+            AgentClient.getInstance().send('COMMAND', text);
         }
     },
 

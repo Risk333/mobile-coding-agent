@@ -1,41 +1,34 @@
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, MoreHorizontal } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DiffBlock from '../components/DeepScreens/DiffBlock';
-
-// Mock content generator since we don't have a real git backend yet
-const getMockData = (filename: string, status: string) => {
-    const baseContent = `import React from 'react';
-import { View, Text } from 'react-native';
-
-export const Helper = () => {
-    const value = 100;
-    return <View><Text>{value}</Text></View>;
-};`;
-
-    if (status === 'A') {
-        return { oldCode: '', newCode: baseContent };
-    }
-    if (status === 'D') {
-        return { oldCode: baseContent, newCode: '' };
-    }
-
-    // Modification (M)
-    const newContent = baseContent.replace('const value = 100;', 'const value = 200; // Updated value');
-    return { oldCode: baseContent, newCode: newContent };
-};
+import { useDataStore } from '../store/dataStore';
 
 export default function DiffViewerScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const { filename, status } = useLocalSearchParams<{ filename: string, status: string }>();
+    const { filename, status, commit } = useLocalSearchParams<{ filename: string, status: string, commit: string }>();
+    const { fetchDiff, diffCache, loadingPaths } = useDataStore();
 
     const safeFilename = filename || 'unknown.ts';
     const safeStatus = status || 'M';
+    const safeCommit = commit || '';
+    const cacheKey = `${safeCommit}:${safeFilename}`;
 
-    // In a real app, these would come from params or a query
-    const { oldCode, newCode } = getMockData(safeFilename, safeStatus);
+    useEffect(() => {
+        if (safeFilename && safeCommit) {
+            fetchDiff(safeFilename, safeCommit);
+        }
+    }, [safeFilename, safeCommit]);
+
+    const isLoading = loadingPaths[cacheKey];
+    const diffData = diffCache[cacheKey];
+
+    // Default to empty strings if loading or not found (prevents crash, relies on indicator)
+    const oldCode = diffData?.oldCode || '';
+    const newCode = diffData?.newCode || '';
 
     const getStatusColor = (s: string) => {
         switch (s) {
@@ -62,7 +55,14 @@ export default function DiffViewerScreen() {
             </View>
 
             <View style={styles.content}>
-                <DiffBlock oldCode={oldCode} newCode={newCode} />
+                {isLoading ? (
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator size="large" color="#5865f2" />
+                        <Text style={styles.loadingText}>Fetching Diff...</Text>
+                    </View>
+                ) : (
+                    <DiffBlock oldCode={oldCode} newCode={newCode} />
+                )}
             </View>
         </View>
     );
@@ -104,4 +104,14 @@ const styles = StyleSheet.create({
     content: {
         flex: 1,
     },
+    loadingContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    loadingText: {
+        color: '#8b949e',
+        marginTop: 12,
+        fontSize: 14,
+    }
 });

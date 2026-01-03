@@ -123,32 +123,60 @@ class LaptopAgent:
             # --- ROUTING LOGIC ---
 
             # Route A: File System (Fast Lane)
-            if msg_type == "FS_REQ":
-                # Execute Synchronously (Acceptable for V1)
-                fs_payload = payload.get("payload", {})
-                result = fs_module.handle_command(fs_payload, self.repo_path)
+            if msg_type == "FS_LS":
+                req_payload = payload.get("payload", {})
+                target_path = req_payload.get("path", ".")
                 
-                # Construct Response
-                response = {
+                result = fs_module.list_files(self.repo_path, target_path)
+                
+                self.broadcast_message({
                     "type": "FS_RES",
-                    "req_id": req_id, # Echo back the correlation ID
+                    "req_id": req_id,
                     "payload": result
-                }
-                
-                # Send immediately (Bypass Agent Thread)
-                self.broadcast_message(response)
+                })
             
+            elif msg_type == "FS_READ":
+                req_payload = payload.get("payload", {})
+                target_path = req_payload.get("path", "")
+                
+                result = fs_module.read_file(self.repo_path, target_path)
+                
+                self.broadcast_message({
+                    "type": "FS_READ_RES",
+                    "req_id": req_id,
+                    "payload": result
+                })
+
             # Route C: Git Data (Fast Lane)
-            elif msg_type == "GIT_REQ":
-                 git_payload = payload.get("payload", {})
-                 result = git_module.handle_git_command(git_payload, self.repo_path)
+            elif msg_type == "GIT_LOG":
+                req_payload = payload.get("payload", {})
+                limit = req_payload.get("limit", 100)
+                
+                result = git_module.get_git_log(self.repo_path, limit)
+                
+                self.broadcast_message({
+                    "type": "GIT_RES",
+                    "req_id": req_id,
+                    "payload": result
+                })
                  
-                 response = {
-                     "type": "GIT_RES",
-                     "req_id": req_id,
-                     "payload": result
-                 }
-                 self.broadcast_message(response)
+            elif msg_type == "GIT_DIFF":
+                req_payload = payload.get("payload", {})
+                commit_hash = req_payload.get("commit")
+                fpath = req_payload.get("path")
+                
+                result = git_module.get_file_diff_content(self.repo_path, fpath, commit_hash)
+                
+                # Echo context
+                if "error" not in result:
+                    result["path"] = fpath
+                    result["commit"] = commit_hash
+                
+                self.broadcast_message({
+                    "type": "GIT_DIFF_RES",
+                    "req_id": req_id,
+                    "payload": result
+                })
 
             # Route B: Aider Agent (Slow Lane)
             elif msg_type in ["COMMAND", "REPLY"]:
