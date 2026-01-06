@@ -68,12 +68,27 @@ export class RelayClient {
 
             this.ws.onerror = (e) => {
                 console.error('[RelayClient] WS Error:', e);
+                const msg = (e as any).message || 'Connection Failed';
+                this.notifyStore({
+                    type: 'ERROR',
+                    payload: {
+                        code: 'CONNECTION_ERROR',
+                        message: `Network Error: ${msg}. Maybe Relay Server is not running!`
+                    }
+                });
             };
 
             this.notifyStore({ type: 'STATUS', payload: 'connecting' });
 
         } catch (e) {
             console.error('[RelayClient] Connection Error:', e);
+            this.notifyStore({
+                type: 'ERROR',
+                payload: {
+                    code: 'CONNECTION_START_FAILED',
+                    message: 'Could not start connection. Invalid URL?'
+                }
+            });
             this.startReconnect(relayUrl, key, sessionId);
         }
     }
@@ -136,6 +151,13 @@ export class RelayClient {
 
         } catch (e) {
             console.error('[RelayClient] Message handling error:', e);
+            this.notifyStore({
+                type: 'ERROR',
+                payload: {
+                    code: 'DECRYPT_FAILED',
+                    message: 'Failed to decrypt message. Check your Secret Key.'
+                }
+            });
         }
     }
 

@@ -1,6 +1,7 @@
 import { RelayClient } from './network/RelayClient';
 import { handleMockRequest } from './MockDataService';
 import { Project } from '../types';
+import Toast from 'react-native-toast-message';
 
 type MessageCallback = (msg: any) => void;
 
@@ -72,6 +73,36 @@ class AgentClient {
     }
 
     private handleIncoming(msg: any) {
+        // Handle Errors with Toast
+        if (msg.type === 'ERROR') {
+            Toast.show({
+                type: 'error',
+                text1: 'Connection Error',
+                text2: msg.payload?.message || 'Something went wrong',
+                visibilityTime: 4000,
+            });
+            return;
+        }
+
+        // Handle Status with Toast
+        if (msg.type === 'STATUS') {
+            if (msg.payload === 'connected') {
+                Toast.show({
+                    type: 'success',
+                    text1: 'Agent Connected',
+                    text2: 'Secure session established.',
+                });
+            } else if (msg.payload === 'disconnected') {
+                // Only show if we didn't intentionally disconnect (handled by store logic usually, but here is a safe default)
+                Toast.show({
+                    type: 'error',
+                    text1: 'Agent Disconnected',
+                    text2: 'Connection to Relay Server lost.',
+                    visibilityTime: 3000
+                });
+            }
+        }
+
         if (this.onMessage) {
             this.onMessage(msg);
         }

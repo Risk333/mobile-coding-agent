@@ -23,7 +23,20 @@ os.environ["AIDER_ANALYTICS"] = "false"
 os.environ["AIDER_NO_GIT"] = "false" # Ensure git is used
 
 # Constants
-RELAY_URL = "ws://localhost:8080" # Default
+import socket
+def get_local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "localhost"
+
+LOCAL_IP = get_local_ip()
+RELAY_URL = f"ws://{LOCAL_IP}:8080" # Default logic: assume Relay is on same machine
+
 
 class LaptopAgent:
     """

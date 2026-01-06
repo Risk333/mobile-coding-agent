@@ -1,12 +1,16 @@
 import '../globals';
 import 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
+import Toast from 'react-native-toast-message';
 import { StatusBar } from 'expo-status-bar';
 import * as NavigationBar from 'expo-navigation-bar';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
+import { useAppLifecycle } from '../hooks/useAppLifecycle';
 
 export default function RootLayout() {
+    useAppLifecycle(); // Manage Connection & Persistence
+
     useEffect(() => {
         if (Platform.OS === 'android') {
             NavigationBar.setButtonStyleAsync('light'); // White icons for dark theme
@@ -35,6 +39,7 @@ export default function RootLayout() {
                 {/* Connection Screen (Overlay) */}
                 <Stack.Screen name="add-project" options={{ headerShown: false, presentation: 'card' }} />
             </Stack>
+            <Toast />
         </>
     );
 }
