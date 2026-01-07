@@ -1,23 +1,44 @@
-# Mobile Agent
+# Mobile Agent Client
 
-## TODO & Architecture Notes
+The React Native application that serves as the remote control interface for the system. Built with Expo, it provides a native experience for browsing code and interacting with the AI agent.
 
-### Lifecycle Questions (V1 Architecture)
+## Technical Architecture
 
-**1. Multiple Connections**
-*   **Question**: If I have 10 projects and 3 are connected, what happens on background/resume?
-*   **Answer**: The V1 architecture is designed for **Single Active Connection**. Even if you have 10 saved projects, only the **one** you are currently viewing (stored in `activeProjectId`) is "live".
-*   **Behavior**: When the app resumes, **only that one active project** will reconnect. The others remain offline until you switch to them. This saves battery and bandwidth.
+### State Management
+The application employs a split-store architecture using Zustand to balance data persistence with cache freshness.
 
-**2. Disconnect Timing & Backgrounding**
-*   **Timing**: Mobile OSs are aggressive. Android might kill a socket in ~60 seconds; iOS often suspends it immediately.
-*   **Strategy**: We **intentionally disconnect immediately** when the app goes to the background. This is cleaner than waiting for a timeout and prevents "zombie" connections.
+*   **`agentStore` (Persisted)**: Manages connection credentials and session keys. It persists the Session ID and Secret Key to allow auto-reconnection without scanning the QR code again.
+*   **`uiStore` (Persisted)**: Manages the user interface state, such as the currently active project and expanded folders in the file explorer. This preserves user context across app restarts.
+*   **`dataStore` (Ephemeral)**: Acts as a cache for file contents and git history. This store is cleared upon disconnection to ensure data consistency and prevent stale content display.
 
-**3. Infrastructure Links**
-*   **Laptop <-> Relay**: This connection is **independent** and persistent. It stays connected 24/7.
-*   **Mobile <-> Relay**: Ephemeral. When your mobile disconnects (background or force quit), the Laptop connection remains active. The Laptop simply waits for you to return.
+### Networking
+The `AgentClient.ts` service acts as a singleton facade for all network operations.
 
-**4. Message Loss & Recovery**
-*   **Scenario**: Laptop sends a message while Mobile is backgrounded/disconnected.
-*   **Result**: In V1 (Dumb Relay), the message is **lost**.
-*   **Solution**: We implement a **"Pull on Connect"** strategy. When the Mobile app reconnects, it immediately asks for a fresh file list and git log ("Sync") to ensure it sees the latest state, missing nothing.
+*   **Connection**: Manages the secure WebSocket handshake.
+*   **Routing**: Dispatches incoming messages to the appropriate store. File system responses update the `dataStore`, while log messages are appended to the chat history.
+*   **Error Handling**: Catches network and decryption errors, surfacing them via the global toast notification system.
+
+### Navigation
+The application uses a custom split-view navigation architecture ("Hub & Spoke") implemented in `app/index.tsx`. This avoids the standard drawer pattern to provide a bespoke, high-density interface optimized for code navigation on mobile devices.
+
+## Development
+
+### Setup
+
+```bash
+npm install
+```
+
+### Running
+To start the development server:
+
+```bash
+npx expo start -c
+```
+
+Using the `-c` flag is recommended to clear the Metro bundler cache, ensuring changes are reflected correctly.
+
+### Styling
+The application uses a consolidated styling system.
+*   **Theme**: Dark mode colors are defined in `globals.ts` (Background: `#0d1117`).
+*   **Icons**: Uses `lucide-react-native` for consistent iconography.

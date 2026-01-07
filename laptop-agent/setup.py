@@ -9,7 +9,9 @@ setup(
         "websockets",
         "pynacl",
         "qrcode",
-        "python-dotenv"
+        "colorama",
+        "python-dotenv",
+        "aider-chat==0.86.0",
     ],
     entry_points={
         "console_scripts": [
