@@ -19,17 +19,20 @@ The `agent_io.py` module facilitates communication with Aider. Instead of runnin
 
 ### 1. Installation
 
-**For End Users** (Future Release):
+**For End Users** (GitHub Releases):
 ```bash
-pip install mobile-agent-backend
+# Note: Aider requires Python < 3.12 (3.10 or 3.11 recommended)
+pip install https://github.com/Risk333/mobile-coding-agent/releases/download/v0.1/mobile_agent_backend-0.1-py3-none-any.whl
 ```
 
 **For Developers** (Source):
 ```bash
 cd laptop-agent
-python -m venv .venv
+# Aider requires Python < 3.12 (e.g., 3.10 or 3.11)
+uv venv --python 3.10
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-pip install -e .
+uv pip install -r requirements.txt
+uv pip install -e .
 ```
 
 ### 2. Configuration (`.env`)

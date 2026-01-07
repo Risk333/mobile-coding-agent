@@ -39,7 +39,9 @@ This project consists of three main modules:
 Run this application inside the git repository you wish to manage.
 
 ```bash
-pip install mobile-agent-backend
+# Aider requires Python <= 3.12 (e.g., 3.10 or 3.11)
+# Install from GitHub Releases
+pip install https://github.com/Risk333/mobile-coding-agent/releases/download/v0.1/mobile_agent_backend-0.1-py3-none-any.whl
 mobile-agent
 ```
 

@@ -94,9 +94,13 @@ Run the agent in "editable" mode so changes are reflected immediately.
 
 ```bash
 cd laptop-agent
+# Aider requires Python < 3.12 (e.g., 3.10 or 3.11)
+uv venv --python 3.10
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv pip install -r requirements.txt
+uv pip install -e .
 # Create a .env file with OPENAI_API_KEY=...
 # Ensure RELAY_URL is set to ws://localhost:8080 (default behavior if not set)
-pip install -e .
 mobile-agent
 ```
 
