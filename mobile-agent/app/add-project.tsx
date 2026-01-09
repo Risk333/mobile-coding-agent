@@ -18,7 +18,7 @@ export default function AddConnectionScreen() {
     // Manual Inputs
     const [sessionInput, setSessionInput] = useState('');
     const [keyInput, setKeyInput] = useState('');
-    const [relayInput, setRelayInput] = useState('ws://192.168.1.X:8080');
+    const [relayInput, setRelayInput] = useState('wss://relay.astralrtc.com');
 
     // Handle Barcode Scan
     const handleBarCodeScanned = (data: string) => {
@@ -128,7 +128,7 @@ export default function AddConnectionScreen() {
                                             style={styles.input}
                                             value={relayInput}
                                             onChangeText={setRelayInput}
-                                            placeholder="ws://192.168.1.X:8080"
+                                            placeholder="wss://relay.astralrtc.com"
                                             placeholderTextColor="#72767d"
                                             autoCapitalize="none"
                                             autoCorrect={false}

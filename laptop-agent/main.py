@@ -34,8 +34,8 @@ def get_local_ip():
     except Exception:
         return "localhost"
 
-LOCAL_IP = get_local_ip()
-RELAY_URL = f"ws://{LOCAL_IP}:8080" # Default logic: assume Relay is on same machine
+# LOCAL_IP = get_local_ip()
+RELAY_URL = "wss://relay.astralrtc.com"
 
 
 class LaptopAgent:

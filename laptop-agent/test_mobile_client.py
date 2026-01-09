@@ -7,7 +7,7 @@ import uuid
 from crypto import EncryptionManager
 
 # Config
-RELAY_URL = "ws://localhost:8080" # Must match your relay
+RELAY_URL = "wss://relay.astralrtc.com"
 
 async def receive_loop(ws, crypto):
     """Listen for messages from the Relay (Agent) and print them."""

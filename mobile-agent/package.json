@@ -16,7 +16,7 @@
     "babel-preset-expo": "~54.0.9",
     "buffer": "^6.0.3",
     "diff": "^8.0.2",
-    "expo": "~54.0.30",
+    "expo": "~54.0.31",
     "expo-camera": "~17.0.10",
     "expo-constants": "~18.0.12",
     "expo-crypto": "~15.0.8",

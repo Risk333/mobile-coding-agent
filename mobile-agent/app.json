@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "mobile-agent",
-    "slug": "mobile-agent",
+    "slug": "meghongo",
     "version": "1.0.0",
     "scheme": "mobile-agent",
     "orientation": "portrait",
@@ -23,7 +23,11 @@
         "backgroundColor": "#1e1e1e"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -36,6 +40,13 @@
           "cameraPermission": "Allow Mobile Agent to access your camera to scan QR codes."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "97a87f10-bab4-43e4-b890-ab6fe64a169f"
+      }
+    },
+    "owner": "meghon"
   }
 }
